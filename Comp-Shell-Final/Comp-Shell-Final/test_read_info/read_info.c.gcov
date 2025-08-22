@@ -1,0 +1,444 @@
+        -:    0:Source:read_info.c
+        -:    0:Graph:tst_read_info.gcno
+        -:    0:Data:tst_read_info.gcda
+        -:    0:Runs:1
+        -:    0:Programs:1
+        -:    1:#include "read_info.h"
+        -:    2:#include <fcntl.h>
+        -:    3:
+        -:    4:
+        2:    5:void print (char *line, int print_len){
+        -:    6:
+        2:    7:  char* curr = line;
+        -:    8:
+        2:    9:  if (print_len == 0){
+        -:   10:
+        9:   11:    while (*curr++);
+        -:   12:
+        -:   13:    // curr - line - 1 = size of the String
+        1:   14:    write(STANDARD_OUTPUT, line, curr - line - 1);
+        -:   15:
+        -:   16:  }else{
+        -:   17:
+        1:   18:    write(STANDARD_OUTPUT, line, print_len);
+        -:   19:  }
+        -:   20:
+        2:   21:  return;
+        -:   22:}
+        -:   23:
+       10:   24:void read_argv(cmd_pipe *command, char *argv[]){
+        -:   25:
+       10:   26:  int cmd_index = 0;
+       10:   27:  int sign_indicator = 0;
+       10:   28:  char** argv_ptr = argv;
+        -:   29:  
+        -:   30:
+        -:   31:  // if found '&' swich the value back to 1
+       10:   32:  command -> run_background = 0;
+        -:   33:
+        -:   34:  //read pass the *argv[0]
+       10:   35:  *argv_ptr++;
+        -:   36:
+        -:   37:  //reads each string and stores them in correct member in a struct 
+       24:   38:  while (*argv_ptr != NULL){
+        -:   39:      
+       14:   40:      if (**argv_ptr == '<' || **argv_ptr == '>'  || **argv_ptr == '|'  || **argv_ptr == '&')
+        -:   41:	  
+        1:   42:	  sign_indicator = 1;
+        -:   43:      
+        -:   44:      else
+       13:   45:	  copy_string(*argv_ptr, command->cmd_list[cmd_index].file_path);
+        -:   46:      
+        -:   47:      
+       14:   48:      argv_ptr = read_argv_info(argv_ptr, command, cmd_index);   
+        -:   49:      
+       19:   50:      while (*argv_ptr != NULL && **argv_ptr == pipe_)
+        5:   51:	  *argv_ptr++;
+        -:   52:      
+        -:   53:
+       14:   54:      if (sign_indicator == 0)
+       13:   55:	  cmd_index++;
+        -:   56:      
+       14:   57:    sign_indicator = 0;
+        -:   58:    
+        -:   59:  }
+        -:   60:
+        -:   61:  //each run above indicates number of command and it is stored in cmd_stored
+       10:   62:  command -> cmd_stored = cmd_index;
+        -:   63:
+        -:   64:  //set command length as -99 indicated no need to read another commandline at first
+       10:   65:  command -> full_cmd_len = -99;
+        -:   66:
+       10:   67:  return;
+        -:   68:
+        -:   69:}
+        -:   70:
+       14:   71:char** read_argv_info(char** argv_ptr, cmd_pipe *command, int cmd_index){
+        -:   72:  
+        -:   73:  char redire;
+       14:   74:  int token_index = 0;
+        -:   75:  
+       42:   76:  while (*argv_ptr != NULL && **argv_ptr != pipe_){
+        -:   77:
+        -:   78:    // store redire file name
+       28:   79:    if (**argv_ptr == '<' || **argv_ptr == '>') {
+        -:   80:      
+        8:   81:      redire = **argv_ptr;
+        -:   82:       
+        8:   83:      *argv_ptr++;
+        -:   84:	
+        8:   85:      copy_string(*argv_ptr, (redire == '<') ? command -> cmd_input_file : command -> cmd_output_file);
+        -:   86:	
+        -:   87:    // set found '&' at the command line
+       20:   88:    }else if (**argv_ptr == '&'){
+        -:   89:       
+        1:   90:      command -> run_background = 1;
+        -:   91:      
+        -:   92:    // stores command and flags
+        -:   93:    }else{
+        -:   94:       
+       19:   95:      command -> cmd_list[cmd_index].cmd_token[token_index] = *argv_ptr;
+        -:   96:      //printf("*argv_ptr: %s\n", *argv_ptr);
+       19:   97:      token_index++;
+        -:   98:    }
+        -:   99:    
+       28:  100:    *argv_ptr++;
+        -:  101:  }
+        -:  102:
+        -:  103:  //each run above indicates number of token and it is stored in token_num
+       14:  104:  command -> cmd_list[cmd_index].token_num = token_index;
+        -:  105:
+       14:  106:  command -> cmd_list[cmd_index].cmd_token[token_index] = NULL;
+        -:  107:
+       14:  108:  return argv_ptr;
+        -:  109:   
+        -:  110:}
+       12:  111:void read_cmd_line(cmd_pipe * command){
+        -:  112:
+        -:  113://  print("\nMysh$  ", 0);
+        -:  114:
+        -:  115:  //read cmd line
+        -:  116:    // command -> full_cmd_len = read (STANDARD_INPUT, command -> full_cmd, CMD_MAXLEN);
+        -:  117:
+        -:  118:  //set the last index to NULL
+       12:  119:  command -> full_cmd[command -> full_cmd_len - 1] = '\0';
+        -:  120:
+        -:  121:
+       12:  122:  if (command -> full_cmd_len > 1){
+        -:  123:
+       11:  124:      command -> cmd_stored = read_file_path(command -> cmd_list, command->full_cmd);
+        -:  125:
+       11:  126:      command -> run_background = tokenize (command->full_cmd, command);
+        -:  127:  }
+        -:  128:
+       12:  129:  return;
+        -:  130:}
+        -:  131:
+        -:  132:
+        -:  133:
+       11:  134:int read_file_path(cmd cmd_list[], char* full_cmd){
+        -:  135:
+       11:  136:  char *cmd_ptr = full_cmd;
+        -:  137:  char *file_ptr;
+       11:  138:  int cmd_list_index = 0;
+       11:  139:  int cmd_stored = 0;
+        -:  140:
+       11:  141:  skip_leading_space(&cmd_ptr);
+        -:  142:
+        -:  143:  //copy each file path of each semi-command
+       27:  144:  while (*cmd_ptr != '\0'){
+        -:  145:
+       16:  146:    skip_leading_space(&cmd_ptr);
+        -:  147:
+       16:  148:    file_ptr = cmd_list[cmd_list_index].file_path;
+        -:  149:
+       16:  150:    cmd_ptr = copy_string(cmd_ptr, file_ptr);
+        -:  151:
+       16:  152:    cmd_stored++;
+        -:  153:
+       16:  154:    cmd_list_index++;
+        -:  155:
+        -:  156:    //pointer moves to the next file path
+      102:  157:    for(;*cmd_ptr != pipe_ && *cmd_ptr != '\0'; cmd_ptr++);
+        -:  158:
+        -:  159:    //read passes pipe '|'
+       16:  160:    if (*cmd_ptr != space)
+       16:  161:      cmd_ptr++;
+        -:  162:
+        -:  163:  }
+        -:  164:
+       11:  165:  return cmd_stored;
+        -:  166:
+        -:  167:
+        -:  168:}
+        -:  169:
+        -:  170:
+        -:  171:
+      626:  172:char* copy_string(char* orig_ptr, char* copy_ptr) {
+        -:  173:
+      626:  174:  while (*orig_ptr != space && *orig_ptr != '\0') {
+        -:  175:
+      534:  176:    *copy_ptr = *orig_ptr;
+        -:  177:
+      534:  178:    orig_ptr++;
+        -:  179:
+      534:  180:    copy_ptr++;
+        -:  181:  }
+        -:  182:
+       92:  183:  *copy_ptr = '\0';
+        -:  184:
+       92:  185:  return orig_ptr;
+        -:  186:}
+        -:  187:
+       11:  188:int tokenize(char full_cmd[], cmd_pipe* command) {
+        -:  189:
+       11:  190:    char* cmd_line_ptr = full_cmd;
+       11:  191:    int cmd_list_index = 0;
+       11:  192:    int token_list_index = 0;
+       11:  193:    int run_background = 0;
+        -:  194:
+       46:  195:    while (*cmd_line_ptr != '\0') {
+        -:  196:
+       35:  197:        skip_leading_space(&cmd_line_ptr);
+        -:  198:
+        -:  199:        // Handle pipe character
+       35:  200:        if (*cmd_line_ptr == '|') {
+        -:  201:
+        5:  202:	    handle_pipe (&cmd_line_ptr, command, &token_list_index, &cmd_list_index);
+        -:  203:
+        5:  204:	    continue; 
+        -:  205:        }
+        -:  206:
+        -:  207:        // Handle input/output redirection
+       30:  208:        if (*cmd_line_ptr == '<' || *cmd_line_ptr == '>') {
+        -:  209:
+        8:  210:	    handle_redireaction(&cmd_line_ptr, command);
+        -:  211:
+        8:  212:	    continue; 
+        -:  213:        }
+        -:  214:	
+        -:  215:	// Handle background execution character
+       22:  216:        if (*cmd_line_ptr == '&') {
+        -:  217:         
+        1:  218:	    handle_and (&cmd_line_ptr, &run_background);
+        -:  219:
+        1:  220:            continue; 
+        -:  221:        }
+        -:  222:
+       21:  223:	handle_command(&cmd_line_ptr, command, &token_list_index, &cmd_list_index);
+        -:  224:
+        -:  225:    }
+        -:  226:
+        -:  227:    // Null-terminate the last token
+       11:  228:    command->cmd_list[cmd_list_index].cmd_token[token_list_index] = NULL;
+        -:  229:
+       11:  230:    command->cmd_list[cmd_list_index].token_num = token_list_index;
+        -:  231:
+       11:  232:    return run_background;
+        -:  233:}
+        -:  234:
+       21:  235:void handle_command(char** cmd_line_ptr, cmd_pipe* command, int *token_list_index, int* cmd_list_index){
+        -:  236:
+        -:  237:    // Copy each command flag to the token list
+       21:  238:    command -> cmd_list[*cmd_list_index].cmd_token[*token_list_index] = *cmd_line_ptr;
+        -:  239:
+       21:  240:    (*token_list_index)++;
+        -:  241:
+        -:  242:    // Skip to the next space or the end of the command
+      336:  243:    while (**cmd_line_ptr != ' '   &&
+      109:  244:	   **cmd_line_ptr != '|'   &&
+      109:  245:	   **cmd_line_ptr != '<'   &&
+      109:  246:	   **cmd_line_ptr != '>'   &&
+      233:  247:	   **cmd_line_ptr != '&'   &&
+      109:  248:	   **cmd_line_ptr != '\0') 
+        -:  249:
+      103:  250:	(*cmd_line_ptr)++;
+        -:  251:    
+        -:  252:    
+       21:  253:    if (**cmd_line_ptr == ' ') {
+        -:  254:
+       15:  255:	**cmd_line_ptr = '\0'; // Null-terminate the token
+        -:  256:
+       15:  257:	(*cmd_line_ptr)++;
+        -:  258:    }
+        -:  259:    
+       21:  260:    skip_leading_space(cmd_line_ptr);
+        -:  261:
+       21:  262:    return;
+        -:  263:    
+        -:  264:
+        -:  265:}
+        -:  266:
+        5:  267:void handle_pipe(char** cmd_line_ptr, cmd_pipe* command, int *token_list_index, int* cmd_list_index){
+        -:  268:
+        -:  269: // set NULL at the end of the token list
+        5:  270: command -> cmd_list[*cmd_list_index].cmd_token[*token_list_index] = NULL;
+        -:  271:
+        5:  272: command -> cmd_list[*cmd_list_index].token_num = *token_list_index;
+        -:  273: 
+        5:  274: (*cmd_list_index)++;
+        -:  275:
+        5:  276: *token_list_index = 0;
+        -:  277:
+        5:  278: (*cmd_line_ptr)++; // Move past the '|'
+        -:  279:
+        5:  280: skip_leading_space(cmd_line_ptr);
+        -:  281:
+        5:  282: return;
+        -:  283:
+        -:  284:}
+        -:  285:
+        1:  286:void handle_and (char** cmd_line_ptr, int *run_background){
+        -:  287:
+        -:  288:
+        1:  289:    (*cmd_line_ptr)++; // Move past the '&'
+        -:  290:
+        1:  291:    skip_leading_space(cmd_line_ptr);
+        -:  292:
+        1:  293:    *run_background = 1;
+        -:  294:	    
+        -:  295:
+        1:  296:    return;
+        -:  297:
+        -:  298:}
+        -:  299:
+        8:  300:void handle_redireaction (char ** cmd_line_ptr, cmd_pipe* command){
+        -:  301:
+        -:  302:    char* redirection_target;
+        8:  303:    char redir_char = **cmd_line_ptr;
+        -:  304:    
+        8:  305:    (*cmd_line_ptr)++; // Move past the redirection character
+        -:  306:    
+        8:  307:    skip_leading_space(cmd_line_ptr);
+        -:  308:    
+        8:  309:    redirection_target = (redir_char == '<') ? command -> cmd_input_file : command -> cmd_output_file;
+        -:  310:
+        -:  311:    // Copy the file path to the redirection_target
+      132:  312:    while (**cmd_line_ptr != ' '   &&
+       44:  313:	   **cmd_line_ptr != '|'   &&
+       44:  314:	   **cmd_line_ptr != '<'   &&
+       44:  315:	   **cmd_line_ptr != '>'   &&
+       92:  316:	   **cmd_line_ptr != '&'   &&
+       44:  317:	   **cmd_line_ptr != '\0')  {
+        -:  318:	
+       40:  319:	*redirection_target = **cmd_line_ptr;
+        -:  320:	
+       40:  321:	(*cmd_line_ptr)++;
+        -:  322:    
+       40:  323:	redirection_target++;
+        -:  324:    }
+        -:  325:
+        8:  326:    *redirection_target = '\0'; // Null-terminate the redirection target
+        -:  327:    
+        8:  328:    return;
+        -:  329:}
+        -:  330:
+        -:  331:
+       97:  332:void skip_leading_space(char** list_ptr){
+        -:  333:
+       97:  334:  char tab = 0x9;
+        -:  335:
+      119:  336:  for(; **list_ptr == space || **list_ptr == tab; (*list_ptr)++);
+        -:  337:
+       97:  338:  return;
+        -:  339:
+        -:  340:}
+        -:  341:
+        -:  342:
+        3:  343:void flush_data(cmd_pipe* command) {
+        -:  344:    
+        3:  345:    int len = command->full_cmd_len;
+        3:  346:    int stored = command->cmd_stored;
+        3:  347:    int cmd_index = 0;
+        3:  348:    int token_index = 0;
+        -:  349:    char* temp;
+        -:  350:
+        -:  351:    // If the command line = "exit", flush is not needed
+        3:  352:    if (exit_check(command->full_cmd) == 0)
+        1:  353:        return;
+        -:  354:    
+        -:  355:    // Clean full command line
+       67:  356:    while (len >= 0) {
+       65:  357:        command->full_cmd[len] = '\0';
+       65:  358:        len--;
+        -:  359:    }
+        -:  360:
+        2:  361:    len = 0;
+        -:  362:        
+        -:  363:    // Clean input_file and output_file
+        7:  364:    while (command->cmd_input_file[len] != '\0' || command->cmd_output_file[len] != '\0') {
+        -:  365:
+        5:  366:	command->cmd_input_file[len] = '\0';
+        -:  367:
+        5:  368:	command->cmd_output_file[len] = '\0';
+        -:  369:
+        5:  370:	len++;
+        -:  371:    }
+        -:  372:
+        -:  373:    // Clean token list & file path
+        6:  374:    while (cmd_index < stored) {
+        -:  375:
+        4:  376:	temp = command->cmd_list[cmd_index].cmd_token[token_index];
+        -:  377:
+        -:  378:        // Clean token list
+       10:  379:        while (temp != NULL) {
+        -:  380:
+        6:  381:	    if (command -> full_cmd_len != -99)
+        -:  382:
+        6:  383:		command->cmd_list[cmd_index].cmd_token[token_index] = NULL;
+        -:  384:
+        6:  385:	    token_index++;
+        -:  386:
+        6:  387:	    temp = command->cmd_list[cmd_index].cmd_token[token_index];
+        -:  388:        }
+        -:  389:
+        4:  390:        command->cmd_list[cmd_index].token_num = 0;
+        -:  391:
+        4:  392:        temp = command->cmd_list[cmd_index].file_path;
+        -:  393:
+        -:  394:        // Clean file_path
+       35:  395:        while (*temp != '\0') {
+        -:  396:
+       31:  397:	    *temp = '\0';
+        -:  398:
+       31:  399:	    temp++;
+        -:  400:        }
+        -:  401:
+        -:  402:        // Reset
+        4:  403:        token_index = 0;
+        -:  404:
+        4:  405:	cmd_index++;
+        -:  406:    }
+        -:  407:
+        2:  408:    command->run_background = 0;
+        2:  409:    command->cmd_stored = 0;
+        2:  410:    command->full_cmd_len = 0;
+        -:  411:
+        2:  412:    return;
+        -:  413:}
+        -:  414:
+        3:  415:int exit_check(const char cmd_line[]){
+        -:  416:
+        3:  417:  const char exit[5] = {'e','x','i','t','\0'};
+        3:  418:  int index = 0;
+        -:  419:
+        -:  420:  //check each element in both String if they are match
+       11:  421:  while (*cmd_line != '\0' && exit[index] != '\0') {
+        -:  422:
+        9:  423:    if (*cmd_line != exit[index]) 
+        1:  424:      return -1;
+        -:  425:
+        8:  426:    cmd_line++;
+        -:  427:
+        8:  428:    index++;
+        -:  429:
+        -:  430:  }
+        -:  431:
+        -:  432:  // check the last if they are both NULL
+        2:  433:  if (*cmd_line == '\0' && exit[index] == '\0')
+        1:  434:    return 0;
+        -:  435:
+        -:  436:
+        1:  437:    return -1;
+        -:  438:}
+        -:  439:
